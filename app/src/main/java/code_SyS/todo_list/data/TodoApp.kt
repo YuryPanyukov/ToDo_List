@@ -2,6 +2,7 @@ package code_SyS.todo_list.data
 
 import android.app.Application
 import code_SyS.todo_list.data.local.TodoDatabase
+import code_SyS.todo_list.reminders.TaskReminders
 
 class TodoApp : Application() {
 
@@ -10,4 +11,9 @@ class TodoApp : Application() {
     }
 
     val prefs: AppPrefs by lazy { AppPrefs(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        TaskReminders.createChannel(this)
+    }
 }

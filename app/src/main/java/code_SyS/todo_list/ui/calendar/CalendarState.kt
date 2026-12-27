@@ -38,13 +38,19 @@ sealed interface CalendarState {
     data class Error(val message: String, override val hideDone: Boolean = false) : CalendarState
 }
 
-enum class ViewMode { MONTH, WEEK;
-    fun next(): ViewMode = if (this == MONTH) WEEK else MONTH
+enum class ViewMode(val label: String) {
+    DAY("День"),
+    WEEK("Неделя"),
+    MONTH("Месяц"),
 }
 
 sealed interface CalendarEvent {
     data class OnDateClick(val date: LocalDate) : CalendarEvent
     data class OnMonthShift(val months: Long) : CalendarEvent
+    /** Сдвиг выбранной даты на [days] дней — стрелки в режимах «День» и «Неделя». */
+    data class OnDateShift(val days: Long) : CalendarEvent
+    data class OnViewModeSelected(val mode: ViewMode) : CalendarEvent
+    data class OnSearchQueryChanged(val query: String) : CalendarEvent
     data class OnTaskClick(val task: Task) : CalendarEvent
     data class OnTaskToggle(val taskId: Long) : CalendarEvent
     data class OnTaskMove(val taskId: Long, val newDate: LocalDate) : CalendarEvent
@@ -53,7 +59,6 @@ sealed interface CalendarEvent {
     data class OnTaskDelete(val taskId: Long) : CalendarEvent
     data class OnTaskEdit(val task: Task) : CalendarEvent
     data class OnHideDoneChanged(val hide: Boolean) : CalendarEvent
-    object OnViewModeChanged : CalendarEvent
     object OnAddTaskClick : CalendarEvent
     object OnDismissEditor : CalendarEvent
 }

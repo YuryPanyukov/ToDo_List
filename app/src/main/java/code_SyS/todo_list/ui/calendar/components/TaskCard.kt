@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import code_SyS.todo_list.domain.RepeatType
 import code_SyS.todo_list.domain.Task
 import code_SyS.todo_list.ui.theme.customShapes
 import java.time.LocalDate
@@ -102,6 +104,14 @@ fun TaskCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (task.repeatType != RepeatType.NONE) {
+            Icon(
+                imageVector = Icons.Filled.Repeat,
+                contentDescription = "Повторяется",
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         }
         if (task.priority != code_SyS.todo_list.domain.Priority.LOW) {
             Box(

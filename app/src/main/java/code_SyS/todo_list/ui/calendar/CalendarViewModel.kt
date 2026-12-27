@@ -3,18 +3,29 @@ package code_SyS.todo_list.ui.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import code_SyS.todo_list.data.TaskRepository
+import code_SyS.todo_list.domain.Priority
+import code_SyS.todo_list.domain.RepeatType
 import code_SyS.todo_list.domain.Task
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class CalendarViewModel(
     private val repository: TaskRepository,
 ) : ViewModel() {
@@ -36,6 +47,22 @@ class CalendarViewModel(
 
     private val _events = MutableStateFlow<CalendarUiEvent?>(null)
     val uiEvents: StateFlow<CalendarUiEvent?> = _events.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    /** Поиск по всем делам, а не только по загруженному диапазону календаря. */
+    val searchResults: StateFlow<List<Task>> = _searchQuery
+        .debounce(200)
+        .flatMapLatest { raw ->
+            val query = raw.trim()
+            if (query.isEmpty()) {
+                flowOf(emptyList<Task>())
+            } else {
+                repository.observeAll().map { tasks -> tasks.filter { it.matches(query) } }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val monthRange: Pair<LocalDate, LocalDate>
         get() {
@@ -86,9 +113,22 @@ class CalendarViewModel(
                 currentMonth = YearMonth.from(selectedDate)
                 observeTasks()
             }
-            is CalendarEvent.OnViewModeChanged -> {
-                viewMode = viewMode.next()
+            is CalendarEvent.OnDateShift -> {
+                selectedDate = selectedDate.plusDays(event.days)
+                val month = YearMonth.from(selectedDate)
+                if (month != currentMonth) {
+                    currentMonth = month
+                    observeTasks()
+                } else {
+                    updateState()
+                }
+            }
+            is CalendarEvent.OnViewModeSelected -> {
+                viewMode = event.mode
                 updateState()
+            }
+            is CalendarEvent.OnSearchQueryChanged -> {
+                _searchQuery.value = event.query
             }
             is CalendarEvent.OnHideDoneChanged -> {
                 hideDone = event.hide
@@ -114,7 +154,14 @@ class CalendarViewModel(
         }
     }
 
-    fun saveTask(title: String, description: String, date: LocalDate, timeMillis: Long?, priorityOrdinal: Int) {
+    fun saveTask(
+        title: String,
+        description: String,
+        date: LocalDate,
+        timeMillis: Long?,
+        priorityOrdinal: Int,
+        repeatTypeOrdinal: Int,
+    ) {
         if (title.isBlank()) {
             _events.value = CalendarUiEvent.ShowMessage("Введите название дела")
             return
@@ -127,12 +174,20 @@ class CalendarViewModel(
                         title = title,
                         description = description,
                         date = date,
-                        priority = code_SyS.todo_list.domain.Priority.fromInt(priorityOrdinal),
+                        priority = Priority.fromInt(priorityOrdinal),
+                        repeatType = RepeatType.fromInt(repeatTypeOrdinal),
                     ),
                     timeMillis = timeMillis,
                 )
             } else {
-                repository.addTask(title, description, date, timeMillis, priorityOrdinal)
+                repository.addTask(
+                    title = title,
+                    description = description,
+                    date = date,
+                    timeMillis = timeMillis,
+                    priority = priorityOrdinal,
+                    repeatType = repeatTypeOrdinal,
+                )
             }
             _editor.value = null
         }

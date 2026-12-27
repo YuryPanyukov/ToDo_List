@@ -2,4 +2,8 @@
     <string name="app_name">Список дел</string>
     <string name="app_tagline">Мягкий планер для ваших дней</string>
     <string name="widget_description">Дела на день с быстрым отмечанием</string>
+    <string name="reminders_channel_name">Напоминания о делах</string>
+    <string name="reminders_channel_description">Уведомления в выбранное время</string>
+    <string name="reminder_snooze_15">Отложить на 15 мин</string>
+    <string name="reminder_snooze_60">Отложить на час</string>
 </resources>

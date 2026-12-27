@@ -21,6 +21,7 @@ data class TaskEntity(
     val timeMillis: Long? = null, // Время напоминания (опционально)
     val isDone: Boolean = false,
     val priority: Int = 0, // 0: Low, 1: Medium, 2: High
+    @ColumnInfo(defaultValue = "0") val repeatType: Int = 0, // 0: none, 1: daily, 2: weekly, 3: monthly
     val sortOrder: Float = 0f, // Ручная сортировка
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),

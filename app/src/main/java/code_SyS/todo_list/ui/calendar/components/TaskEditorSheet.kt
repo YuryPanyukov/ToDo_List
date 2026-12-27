@@ -1,5 +1,10 @@
 package code_SyS.todo_list.ui.calendar.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -8,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +21,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,8 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import code_SyS.todo_list.domain.Priority
+import code_SyS.todo_list.domain.RepeatType
 import code_SyS.todo_list.domain.Task
 import code_SyS.todo_list.ui.calendar.TaskEditorState
 import code_SyS.todo_list.ui.theme.AppMotion
@@ -65,7 +76,14 @@ private const val SHEET_CONTENT_FADE_MS = 200
 @Composable
 fun TaskEditorSheet(
     editorState: TaskEditorState,
-    onSave: (title: String, description: String, date: LocalDate, timeMillis: Long?, priorityOrdinal: Int) -> Unit,
+    onSave: (
+        title: String,
+        description: String,
+        date: LocalDate,
+        timeMillis: Long?,
+        priorityOrdinal: Int,
+        repeatTypeOrdinal: Int,
+    ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val task = editorState.task
@@ -74,8 +92,15 @@ fun TaskEditorSheet(
     var date by remember(editorState) { mutableStateOf(editorState.date) }
     var time by remember(editorState) { mutableStateOf(task?.time) }
     var priority by remember(editorState) { mutableStateOf(task?.priority ?: Priority.LOW) }
+    var repeat by remember(editorState) { mutableStateOf(task?.repeatType ?: RepeatType.NONE) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var notificationDenied by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> notificationDenied = !granted }
 
     // Содержимое модалки «садится» на место с пружиной, пока лист поднимается — §2 спеки (Motion).
     var contentVisible by remember { mutableStateOf(false) }
@@ -106,7 +131,8 @@ fun TaskEditorSheet(
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 }
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 32.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
@@ -199,13 +225,53 @@ fun TaskEditorSheet(
                 }
             }
 
+            // Повтор: чипы
+            Text("Повтор", style = MaterialTheme.typography.bodyLarge)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RepeatType.entries.forEach { type ->
+                    FilterChip(
+                        selected = repeat == type,
+                        onClick = { repeat = type },
+                        label = { Text(type.label) },
+                    )
+                }
+            }
+            if (repeat != RepeatType.NONE) {
+                Text(
+                    text = "Создадим копии на будущие даты",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (time != null && notificationDenied) {
+                Text(
+                    text = "Уведомления отключены — напоминание не появится",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
             Button(
                 onClick = {
                     val timeMillis = time?.let {
                         LocalTime.of(it.hour, it.minute).atDate(date)
                             .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     }
-                    onSave(title, description, date, timeMillis, priority.ordinal)
+                    if (time != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    onSave(title, description, date, timeMillis, priority.ordinal, repeat.ordinal)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.customShapes.fab,

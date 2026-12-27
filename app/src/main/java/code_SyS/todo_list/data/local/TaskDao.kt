@@ -22,6 +22,12 @@ interface TaskDao {
     )
     fun observeBetween(fromMillis: Long, toMillis: Long): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks ORDER BY dateMillis ASC, isDone ASC, sortOrder ASC")
+    fun observeAll(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks ORDER BY dateMillis ASC, isDone ASC, sortOrder ASC")
+    suspend fun getAll(): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 

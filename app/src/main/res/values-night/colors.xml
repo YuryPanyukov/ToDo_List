@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Тёмная тема: фон окна совпадает с CocoaSurface из ui/theme/Color.kt -->
+    <color name="app_window_background">#1E1D1B</color>
+
+    <!-- Тёмный логотип splash: DarkColors.primary / onPrimary -->
+    <color name="splash_logo_circle">#E8A8C0</color>
+    <color name="splash_logo_check">#3D1A2A</color>
+</resources>

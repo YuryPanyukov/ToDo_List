@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Логотип системного splash — ровно тот же, что рисует StartScreen:
+  круг primary с галочкой onPrimary внутри.
+
+  По спеке Android splash-иконка без собственного фона задаётся как 288×288 dp
+  и должна вписываться в круг d = 192 dp по центру: всё за его пределами система
+  маскирует. Поэтому круг здесь ровно 192 dp, и маска совпадает с ним.
+
+  Пропорции галочки один в один как в StartScreen: иконка 64 dp внутри круга
+  132 dp → 64 / 132 ≈ 0.4848. Для круга 192 dp вьюпорт галочки (24 dp) равен
+  192 × 0.4848 ≈ 93.1 dp, то есть scale = 93.1 / 24 ≈ 3.878788 и центр в (144, 144).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Круг d = 192 dp по центру -->
+    <path
+        android:fillColor="@color/splash_logo_circle"
+        android:pathData="M144,48a96,96 0 1,0 0,192a96,96 0 1,0 0,-192Z" />
+
+    <!-- Icons.Filled.Check: вьюпорт 24 dp, отмасштабирован и отцентрован -->
+    <group
+        android:scaleX="3.878788"
+        android:scaleY="3.878788"
+        android:translateX="97.454545"
+        android:translateY="97.454545">
+        <path
+            android:fillColor="@color/splash_logo_check"
+            android:pathData="M9,16.17L4.83,12l-1.42,1.41L9,19L21,7l-1.41,-1.41Z" />
+    </group>
+</vector>

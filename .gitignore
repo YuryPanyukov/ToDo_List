@@ -21,3 +21,7 @@ emulator.log
 *.keystore
 keystore.properties
 .idea/deviceManager.xml
+
+# Скриншоты — генерируемые артефакты (tools/make_screenshots.sh)
+/screenshots/
+/widget_screenshots/

@@ -1,8 +1,6 @@
 package code_SyS.todo_list.data
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import androidx.glance.appwidget.updateAll
 import code_SyS.todo_list.data.local.TaskDao
 import code_SyS.todo_list.data.local.TaskEntity
@@ -10,12 +8,13 @@ import code_SyS.todo_list.domain.Task
 import code_SyS.todo_list.widget.TodoWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
 /** Единая точка доступа к задачам. После каждой мутации уведомляет виджеты,
@@ -27,20 +26,18 @@ class TaskRepository(
 ) {
 
     private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val widgetUpdateHandler = Handler(Looper.getMainLooper())
+
+    /** Отложенное обновление виджета; новая мутация отменяет предыдущее ожидание. */
+    @Volatile
+    private var widgetUpdateJob: Job? = null
 
     private fun scheduleWidgetUpdate() {
-        // Обновления могут идти с любого потока, но Handler привязан к main looper.
-        widgetUpdateHandler.removeCallbacksAndMessages(null)
-        widgetUpdateHandler.postDelayed(
-            Runnable {
-                // updateAll — suspend-функция, поэтому вызываем её из корутины.
-                runBlocking {
-                    runCatching { TodoWidget().updateAll(context) }
-                }
-            },
-            WIDGET_UPDATE_DEBOUNCE_MS,
-        )
+        widgetUpdateJob?.cancel()
+        widgetUpdateJob = widgetScope.launch {
+            delay(WIDGET_UPDATE_DEBOUNCE_MS)
+            // updateAll сам переключает потоки; сбой рендера не должен ронять приложение.
+            runCatching { TodoWidget().updateAll(context) }
+        }
     }
 
     fun observeForDate(date: LocalDate): Flow<List<Task>> =

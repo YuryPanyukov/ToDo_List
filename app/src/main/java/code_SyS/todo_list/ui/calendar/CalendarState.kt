@@ -10,13 +10,28 @@ sealed interface CalendarState {
     data class Success(
         val currentMonth: YearMonth,
         val selectedDate: LocalDate,
+        /** Все дела диапазона; «скрыть выполненные» применяется в [visibleTasksByDate]. */
         val tasksByDate: Map<LocalDate, List<Task>>,
         val viewMode: ViewMode = ViewMode.MONTH,
         override val hideDone: Boolean = false,
     ) : CalendarState {
-        val selectedTasks: List<Task> get() = tasksByDate[selectedDate].orEmpty()
-        val selectedActive: List<Task> get() = selectedTasks.filterNot { it.isDone }
-        val selectedDone: List<Task> get() = selectedTasks.filter { it.isDone }
+        /** Дела для сетки и списков: при [hideDone] выполненные скрыты, пустые дни убраны. */
+        val visibleTasksByDate: Map<LocalDate, List<Task>> by lazy {
+            if (hideDone) {
+                tasksByDate
+                    .mapValues { (_, tasks) -> tasks.filterNot { it.isDone } }
+                    .filterValues { it.isNotEmpty() }
+            } else {
+                tasksByDate
+            }
+        }
+
+        val selectedTasks: List<Task> get() = visibleTasks(selectedDate)
+        val selectedActive: List<Task> get() = allTasks(selectedDate).filterNot { it.isDone }
+        val selectedDone: List<Task> get() = allTasks(selectedDate).filter { it.isDone }
+
+        fun allTasks(date: LocalDate): List<Task> = tasksByDate[date].orEmpty()
+        fun visibleTasks(date: LocalDate): List<Task> = visibleTasksByDate[date].orEmpty()
     }
 
     data class Loading(override val hideDone: Boolean = false) : CalendarState

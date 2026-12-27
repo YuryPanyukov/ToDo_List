@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Release-артефакты и ключи подписи не хранятся в git
+/app/release/
+emulator.log
+*.jks
+*.keystore
+keystore.properties
+.idea/deviceManager.xml

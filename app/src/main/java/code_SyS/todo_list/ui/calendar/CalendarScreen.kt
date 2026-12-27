@@ -216,7 +216,7 @@ fun CalendarScreen(
                         MonthGrid(
                             currentMonth = success.currentMonth,
                             selectedDate = success.selectedDate,
-                            tasksByDate = success.tasksByDate,
+                            tasksByDate = success.visibleTasksByDate,
                             onDateClick = onDayClick,
                             cellModifier = dayCellModifier,
                         )
@@ -226,7 +226,7 @@ fun CalendarScreen(
                                 (success.selectedDate.dayOfWeek.value + 6).mod(7).toLong(),
                             ),
                             selectedDate = success.selectedDate,
-                            tasksByDate = success.tasksByDate,
+                            tasksByDate = success.visibleTasksByDate,
                             onDateClick = onDayClick,
                             cellModifier = dayCellModifier,
                         )
@@ -237,7 +237,7 @@ fun CalendarScreen(
                 DaySummaryCard(
                     date = success.selectedDate,
                     activeTasks = success.selectedActive.size,
-                    totalTasks = success.selectedActive.size + success.selectedDone.size,
+                    totalTasks = success.allTasks(success.selectedDate).size,
                     onClick = { onOpenDay(success.selectedDate) },
                 )
             }

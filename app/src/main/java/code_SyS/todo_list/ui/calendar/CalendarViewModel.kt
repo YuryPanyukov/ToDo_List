@@ -4,21 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import code_SyS.todo_list.data.TaskRepository
 import code_SyS.todo_list.domain.Task
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModel(
     private val repository: TaskRepository,
 ) : ViewModel() {
@@ -30,6 +26,9 @@ class CalendarViewModel(
     private var selectedDate = LocalDate.now()
     private var viewMode = ViewMode.MONTH
     private var hideDone = false
+
+    /** Подписка на диапазон дат; при смене месяца/скрытии выполненных пересоздаётся. */
+    private var tasksJob: Job? = null
 
     // Редактор (bottom-sheet): null — закрыт; null-id — добавление
     private val _editor = MutableStateFlow<TaskEditorState?>(null)
@@ -50,9 +49,10 @@ class CalendarViewModel(
     }
 
     private fun observeTasks() {
+        // Старый коллектор продолжал бы эмитить данные прежнего диапазона.
+        tasksJob?.cancel()
         val (from, to) = monthRange
-        repository.observeBetween(from, to)
-            .map { tasksByDate -> filterDone(tasksByDate) }
+        tasksJob = repository.observeBetween(from, to)
             .onEach { tasksByDate ->
                 _uiState.value = CalendarState.Success(
                     currentMonth = currentMonth,
@@ -68,14 +68,6 @@ class CalendarViewModel(
             .launchIn(viewModelScope)
     }
 
-    private fun filterDone(tasksByDate: Map<LocalDate, List<Task>>): Map<LocalDate, List<Task>> =
-        if (hideDone) {
-            tasksByDate.mapValues { (_, tasks) -> tasks.filterNot { it.isDone } }
-                .filterValues { it.isNotEmpty() }
-        } else {
-            tasksByDate
-        }
-
     fun onEvent(event: CalendarEvent) {
         when (event) {
             is CalendarEvent.OnDateClick -> {
@@ -88,8 +80,10 @@ class CalendarViewModel(
                 }
             }
             is CalendarEvent.OnMonthShift -> {
-                currentMonth = currentMonth.plusMonths(event.months)
-                selectedDate = selectedDate.let { currentMonth.atDay(1) }
+                // plusMonths сохраняет число и прижимает его к концу короткого месяца:
+                // 31 января + 1 месяц = 28/29 февраля.
+                selectedDate = selectedDate.plusMonths(event.months)
+                currentMonth = YearMonth.from(selectedDate)
                 observeTasks()
             }
             is CalendarEvent.OnViewModeChanged -> {
@@ -98,7 +92,8 @@ class CalendarViewModel(
             }
             is CalendarEvent.OnHideDoneChanged -> {
                 hideDone = event.hide
-                observeTasks()
+                // Полный список уже в состоянии — повторный запрос к БД не нужен.
+                if (_uiState.value is CalendarState.Success) updateState() else observeTasks()
             }
             is CalendarEvent.OnTaskToggle -> viewModelScope.launch { repository.toggleDone(event.taskId) }
             is CalendarEvent.OnTaskMove -> viewModelScope.launch {
